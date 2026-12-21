@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QWidget, QProgressBar, QScrollArea, QCheckBox,
 )
 
-from ..core.models import DownloadItem, DownloadOptions, DownloadState, MediumKind
+from ..core.models import DownloadItem, DownloadOptions, DownloadState, MediaKind
 from ..core.settings import SettingsStore
 from ..services.downloader import Downloader, MediumInfo
 from ..workers.analysis_worker import AnalysisWorker
@@ -252,7 +252,7 @@ class MainWindow(QMainWindow):
         audio_quality = ["320", "256", "192", "128"][quality]
         video_quality = ["2160", "1080", "720", "480"][quality]
         return DownloadOptions(
-            kind=MediumKind.VIDEO if is_video else MediumKind.AUDIO,
+            kind=MediaKind.VIDEO if is_video else MediaKind.AUDIO,
             audio_format=fmt if not is_video else "mp3",
             audio_quality=audio_quality,
             video_quality=video_quality,
