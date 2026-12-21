@@ -1,63 +1,49 @@
-![Version](https://img.shields.io/badge/version-Stable1.0-green)  
-![by](https://img.shields.io/badge/by-S3RGI09-blue)  
-![License](https://img.shields.io/badge/license-AGPLv3-purple)  
+# SoulDown 2.0
 
-# SoulDown - S3RGI09  
-<img src="https://github.com/user-attachments/assets/6e1c5313-af7a-4a8e-9ef2-52825c9e577d" alt="souldown" width="200">  
+**Music is Your Soul, Download It.**
 
-**SoulDown** is a Python desktop application that allows you to download full albums or individual songs from YouTube. It offers audio quality options and automatically organizes downloads into structured folders by artist and album. Additionally, it lets you manage a download queue with individual and total progress tracking.  
+SoulDown 2.0 is a from-scratch rebuild of the original desktop downloader. The goal is a calmer, more intuitive and substantially more reliable experience while preserving its dark, blue-accented identity.
 
-**You can access the website [here](https://s3rgi09.github.io/SoulDown/)**  
+## Current development status
 
-![SoulDown Linux](https://github.com/user-attachments/assets/c7661cc5-9ddf-4a38-851e-894079fc8d11)
+The `v2.0` branch now contains the modular desktop shell and the first download-engine foundations:
 
+- PySide6 application entry point and modular package layout.
+- Dark navy / blue visual system and navigation for Home, Library, History and Settings.
+- Typed download models and a validated queue state machine.
+- yt-dlp adapter with URL validation, retry settings, progress callbacks and cancellation hooks.
+- Audio extraction and video merge configuration through FFmpeg.
+- Atomic JSON settings storage.
+- Initial unit tests and a Windows/Linux/macOS CI test matrix.
 
-## Main Features  
+**Still in development:** the download engine is not yet wired into the visible queue UI; playlist result handling, thumbnail edge cases, persistence of queue history, and packaged application releases still need dedicated integration and platform testing.
 
-- **Full album downloads**: Enter a YouTube playlist or album URL to download all songs.  
-- **Individual song downloads**: Select specific songs from an album to download.  
-- **Audio quality options**: Choose between low (96kbps), medium (128kbps), and high quality (320kbps).  
-- **Automatic organization**: Songs are saved in a structured folder format `Artist/Album/Song.mp3`.  
-- **Cover art download**: Automatically downloads and assigns album covers to each song.  
-- **Download queue management**: Add multiple albums to a queue and download them sequentially.  
-- **Progress bars**: View both individual and total queue download progress.  
-- **Customizable interface**: A graphical interface with a blue and black theme for a visually pleasant experience.
-- **Download video**: Allows you to download video in `MP4` or `AVI` at different qualities.
-## System Requirements  
+## Requirements
 
-- **Operating System**: Windows, macOS, or Linux with Python 3.x support.  
-- **Python**: Version 3.6 or higher.  
-- **Dependencies**: Required libraries are listed in the `requirements.txt` file.  
+- Python 3.10 or newer
+- FFmpeg available on PATH for audio conversion, video merging and thumbnail embedding
 
-## Installation  
+## Run from source
 
-1. **Clone or download the repository**: Get the SoulDown source code from the official repository.  
-2. **Navigate to the project directory**:  
-   - Open a terminal or command prompt.  
-   - Go to the directory where the project is located.  
-3. **Install dependencies**:  
-   - Make sure `pip` is installed.  
-   - Run `pip install -r requirements.txt` to install all necessary dependencies.  
+```bash
+python -m venv .venv
 
-## Usage  
+# Linux / macOS
+source .venv/bin/activate
 
-1. **Run the application**:  
-   - In the terminal, inside the project directory, run `python souldown.py`.  
-2. **Add an album to the queue**:  
-   - In the graphical interface, enter the YouTube album or playlist URL in the designated field.  
-   - Select the desired audio quality.  
-   - Click "Add to Queue" to add the album to the pending downloads list.  
-3. **Manage the queue**:  
-   - View the queued albums in the designated section.  
-   - Reorder the list by dragging items as needed.  
-4. **Download the queue**:  
-   - Click "Download Queue" to start downloading.  
-   - Monitor the progress bars for individual and total queue download tracking.  
+# Windows PowerShell
+.venv\\Scripts\\Activate.ps1
 
->[!warning]  
->This tool can be used for copyright infringement and piracy.  
->It is your responsibility to use it ethically and legally.  
+python -m pip install -r requirements.txt
+python -m souldown
+```
 
-## License  
+## Tests
 
-This project is licensed under the GNU Affero General Public License. See the `LICENSE` file for more details.
+```bash
+python -m pytest -q
+```
+
+The GitHub Actions workflow runs the test suite on Ubuntu, Windows and macOS with Python 3.10–3.12.
+
+SoulDown is licensed under GNU AGPL-3.0. See [LICENSE](LICENSE).
