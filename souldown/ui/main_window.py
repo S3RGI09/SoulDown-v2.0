@@ -246,7 +246,7 @@ class MainWindow(QMainWindow):
 
     def _options(self) -> DownloadOptions:
         selected = self.format_combo.currentText()
-        is_video = "Vídeo" in selected
+        is_video = "Video" in selected
         fmt = selected.split(" · ")[0].lower()
         quality = self.quality_combo.currentIndex()
         audio_quality = ["320", "256", "192", "128"][quality]
@@ -299,8 +299,15 @@ class MainWindow(QMainWindow):
                 if not entry_url:
                     continue
                 if not str(entry_url).startswith(("http://", "https://")):
-                    entry_url = source_url.rstrip("/") + "/" + str(entry_url).lstrip("/")
-                item = DownloadItem(url=str(entry_url), options=options, title=entry.get("title") or "Sin título",
+                    # Some extractors return bare IDs instead of canonical URLs.
+                    # Only normalise IDs when the source is recognisably YouTube.
+                    source_host = QUrl(source_url).host().lower()
+                    entry_id = entry.get("id") or str(entry_url)
+                    if source_host.endswith(("youtube.com", "youtu.be")) and entry_id:
+                        entry_url = "https://www.youtube.com/watch?v=" + str(entry_id)
+                    else:
+                        continue
+                item = DownloadItem(url=str(entry_url), options=options, title=entry.get("title") or "Untitled",
                                     artist=entry.get("uploader") or info.uploader,
                                     thumbnail=entry.get("thumbnail") or "", duration=entry.get("duration"))
                 self.queue.append(item)
