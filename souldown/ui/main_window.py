@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 
 from ..core.models import DownloadItem, DownloadOptions, DownloadState, MediaKind
 from ..core.settings import SettingsStore
-from ..services.downloader import Downloader, MediumInfo
+from ..services.downloader import Downloader, MediaInfo
 from ..workers.analysis_worker import AnalysisWorker
 from ..workers.download_worker import DownloadWorker
 from .theme import APP_STYLE
@@ -288,7 +288,7 @@ class MainWindow(QMainWindow):
         self.analyze_button.setText("Analyse link  →")
         self._analysis_thread = None
 
-    def _analysis_succeeded(self, info: MediumInfo) -> None:
+    def _analysis_succeeded(self, info: MediaInfo) -> None:
         source_url = self.url_input.text().strip()
         options = self._options()
         if info.is_playlist and info.entries:
