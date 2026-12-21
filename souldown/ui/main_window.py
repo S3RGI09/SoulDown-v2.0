@@ -21,6 +21,11 @@ from ..workers.download_worker import DownloadWorker
 from .theme import APP_STYLE
 
 
+def _named(widget: QWidget, name: str) -> QWidget:
+    widget.setObjectName(name)
+    return widget
+
+
 def _duration(seconds: int | None) -> str:
     if not seconds:
         return "Duración desconocida"
