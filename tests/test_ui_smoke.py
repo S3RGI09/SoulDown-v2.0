@@ -2,6 +2,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
 
+from souldown.core.models import MediaKind
 from souldown.ui import main_window
 
 
@@ -23,6 +24,10 @@ def test_main_window_starts_with_default_pages(monkeypatch, tmp_path):
         assert window.pages.count() == 4
         assert window.output_dir == Path(output_dir)
         assert window.queue_count.text() == "0 items"
+        window.format_combo.setCurrentText("MP4 · Video")
+        assert window._options().kind is MediaKind.VIDEO
+        window.format_combo.setCurrentText("WAV · Audio")
+        assert window._options().embed_thumbnail is False
     finally:
         window.close()
         app.processEvents()
