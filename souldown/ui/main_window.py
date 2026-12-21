@@ -13,9 +13,9 @@ from PySide6.QtWidgets import (
     QWidget, QProgressBar, QScrollArea, QCheckBox,
 )
 
-from ..core.models import DownloadItem, DownloadOptions, DownloadState, MediaKind
+from ..core.models import DownloadItem, DownloadOptions, DownloadState, MediumKind
 from ..core.settings import SettingsStore
-from ..services.downloader import Downloader, MediaInfo
+from ..services.downloader import Downloader, MediumInfo
 from ..workers.analysis_worker import AnalysisWorker
 from ..workers.download_worker import DownloadWorker
 from .theme import APP_STYLE
@@ -28,7 +28,7 @@ def _named(widget: QWidget, name: str) -> QWidget:
 
 def _duration(seconds: int | None) -> str:
     if not seconds:
-        return "Duración desconocida"
+        return "Unknown duration"
     minutes, secs = divmod(int(seconds), 60)
     hours, minutes = divmod(minutes, 60)
     return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
@@ -40,8 +40,8 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("SoulDown")
-        self.setMinimumSize(980, 680)
-        self.resize(1240, 820)
+        self.setMinimumSize(1040, 700)
+        self.resize(1360, 900)
         self.setStyleSheet(APP_STYLE)
         self.settings = SettingsStore()
         self.preferences = self.settings.load()
@@ -52,6 +52,7 @@ class MainWindow(QMainWindow):
         self._cancel_events: dict[str, Event] = {}
         self._active_item: DownloadItem | None = None
         self._analysis_thread: QThread | None = None
+        self._closing = False
         self._download_thread: QThread | None = None
         self._build_ui()
         self._refresh_queue()
@@ -76,10 +77,10 @@ class MainWindow(QMainWindow):
         self.pages = QStackedWidget()
         self.nav_buttons: list[QPushButton] = []
         for index, (label, page) in enumerate([
-            ("⌂   Inicio", self._home_page()),
-            ("♫   Biblioteca", self._library_page()),
-            ("◷   Historial", self._history_page()),
-            ("⚙   Configuración", self._settings_page()),
+            ("⌂   Home", self._home_page()),
+            ("♫   Library", self._library_page()),
+            ("◷   Activity", self._history_page()),
+            ("⚙   Settings", self._settings_page()),
         ]):
             button = _named(QPushButton(label), "navButton")
             button.setCheckable(True)
@@ -104,20 +105,20 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(18)
-        layout.addWidget(_named(QLabel("Tu música, a tu manera."), "pageTitle"))
-        layout.addWidget(_named(QLabel("Pega un enlace, elige cómo guardarlo y deja que SoulDown haga el resto."), "muted"))
+        layout.addWidget(_named(QLabel("Your music. Your library. Your rules."), "pageTitle"))
+        layout.addWidget(_named(QLabel("Paste a media link, choose your format and let SoulDown handle the rest."), "muted"))
 
         entry = _named(QFrame(), "entryCard")
         el = QVBoxLayout(entry)
         el.setContentsMargins(20, 18, 20, 18)
         el.setSpacing(11)
-        el.addWidget(_named(QLabel("AÑADIR CONTENIDO"), "eyebrow"))
+        el.addWidget(_named(QLabel("ADD MEDIA"), "eyebrow"))
         row = QHBoxLayout()
         self.url_input = QLineEdit()
-        self.url_input.setPlaceholderText("https://…  Pega un enlace de vídeo, audio o playlist")
+        self.url_input.setPlaceholderText("https://…  Paste a video, audio or playlist URL")
         self.url_input.setClearButtonEnabled(True)
         self.url_input.returnPressed.connect(self._analyze_link)
-        self.analyze_button = _named(QPushButton("Analizar enlace  →"), "primaryButton")
+        self.analyze_button = _named(QPushButton("Analyse link  →"), "primaryButton")
         self.analyze_button.clicked.connect(self._analyze_link)
         row.addWidget(self.url_input, 1)
         row.addWidget(self.analyze_button)
@@ -127,19 +128,19 @@ class MainWindow(QMainWindow):
         options = _named(QFrame(), "optionsCard")
         ol = QHBoxLayout(options)
         ol.setContentsMargins(18, 12, 18, 12)
-        ol.addWidget(_named(QLabel("FORMATO"), "eyebrow"))
+        ol.addWidget(_named(QLabel("FORMAT"), "eyebrow"))
         self.format_combo = QComboBox()
-        self.format_combo.addItems(["MP3 · Audio", "M4A · Audio", "WAV · Audio", "MP4 · Vídeo"])
+        self.format_combo.addItems(["MP3 · Audio", "M4A · Audio", "WAV · Audio", "MP4 · Video"])
         self.format_combo.setMinimumWidth(150)
         ol.addWidget(self.format_combo)
         ol.addSpacing(12)
-        ol.addWidget(_named(QLabel("CALIDAD"), "eyebrow"))
+        ol.addWidget(_named(QLabel("QUALITY"), "eyebrow"))
         self.quality_combo = QComboBox()
-        self.quality_combo.addItems(["Máxima", "Alta", "Media", "Baja"])
+        self.quality_combo.addItems(["Best", "High", "Medium", "Low"])
         self.quality_combo.setMinimumWidth(130)
         ol.addWidget(self.quality_combo)
         ol.addStretch(1)
-        self.metadata_check = QCheckBox("Incluir metadatos y carátula")
+        self.metadata_check = QCheckBox("Embed metadata and artwork")
         self.metadata_check.setChecked(True)
         ol.addWidget(self.metadata_check)
         layout.addWidget(options)
@@ -153,16 +154,16 @@ class MainWindow(QMainWindow):
         self.cover.setAlignment(Qt.AlignCenter)
         fl.addWidget(self.cover)
         info = QVBoxLayout()
-        info.addWidget(_named(QLabel("FLUJO DE TRABAJO"), "eyebrow"))
-        info.addWidget(_named(QLabel("De enlace a biblioteca."), "featureTitle"))
-        info.addWidget(_named(QLabel("Análisis, descarga y organización en un único lugar. Los trabajos se ejecutan en segundo plano."), "muted"))
+        info.addWidget(_named(QLabel("WORKFLOW"), "eyebrow"))
+        info.addWidget(_named(QLabel("From link to library."), "featureTitle"))
+        info.addWidget(_named(QLabel("Analyse, download and organise media in one place. Tasks run in the background."), "muted"))
         fl.addLayout(info, 1)
         layout.addWidget(feature)
 
         header = QHBoxLayout()
-        header.addWidget(_named(QLabel("Cola de descargas"), "sectionTitle"))
+        header.addWidget(_named(QLabel("Download queue"), "sectionTitle"))
         header.addStretch(1)
-        self.queue_count = _named(QLabel("0 elementos"), "muted")
+        self.queue_count = _named(QLabel("0 items"), "muted")
         header.addWidget(self.queue_count)
         layout.addLayout(header)
 
@@ -181,8 +182,8 @@ class MainWindow(QMainWindow):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(_named(QLabel("Biblioteca"), "pageTitle"))
-        layout.addWidget(_named(QLabel("Tu colección local de archivos descargados."), "muted"))
+        layout.addWidget(_named(QLabel("Library"), "pageTitle"))
+        layout.addWidget(_named(QLabel("Your local collection of downloaded media."), "muted"))
         self.library_list = QVBoxLayout()
         self.library_list.setSpacing(8)
         holder = QWidget()
@@ -198,8 +199,8 @@ class MainWindow(QMainWindow):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(_named(QLabel("Historial"), "pageTitle"))
-        layout.addWidget(_named(QLabel("Actividad de esta sesión."), "muted"))
+        layout.addWidget(_named(QLabel("Activity"), "pageTitle"))
+        layout.addWidget(_named(QLabel("Recent activity from this session."), "muted"))
         self.history_list = QVBoxLayout()
         self.history_list.setSpacing(8)
         holder = QWidget()
@@ -215,21 +216,21 @@ class MainWindow(QMainWindow):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(_named(QLabel("Configuración"), "pageTitle"))
-        layout.addWidget(_named(QLabel("Ajusta dónde y cómo se guarda tu música."), "muted"))
+        layout.addWidget(_named(QLabel("Settings"), "pageTitle"))
+        layout.addWidget(_named(QLabel("Choose where and how SoulDown stores your media."), "muted"))
         card = _named(QFrame(), "entryCard")
         form = QVBoxLayout(card)
         form.setContentsMargins(20, 20, 20, 20)
-        form.addWidget(_named(QLabel("CARPETA DE DESCARGAS"), "eyebrow"))
+        form.addWidget(_named(QLabel("DOWNLOAD LOCATION"), "eyebrow"))
         row = QHBoxLayout()
         self.output_label = QLineEdit(str(self.output_dir))
         self.output_label.setReadOnly(True)
-        browse = QPushButton("Elegir carpeta")
+        browse = QPushButton("Browse…")
         browse.clicked.connect(self._choose_output)
         row.addWidget(self.output_label, 1)
         row.addWidget(browse)
         form.addLayout(row)
-        save = _named(QPushButton("Guardar preferencias"), "primaryButton")
+        save = _named(QPushButton("Save preferences"), "primaryButton")
         save.clicked.connect(self._save_settings)
         form.addWidget(save, alignment=Qt.AlignLeft)
         layout.addWidget(card)
@@ -251,7 +252,7 @@ class MainWindow(QMainWindow):
         audio_quality = ["320", "256", "192", "128"][quality]
         video_quality = ["2160", "1080", "720", "480"][quality]
         return DownloadOptions(
-            kind=MediaKind.VIDEO if is_video else MediaKind.AUDIO,
+            kind=MediumKind.VIDEO if is_video else MediumKind.AUDIO,
             audio_format=fmt if not is_video else "mp3",
             audio_quality=audio_quality,
             video_quality=video_quality,
@@ -268,7 +269,7 @@ class MainWindow(QMainWindow):
         if self._analysis_thread and self._analysis_thread.isRunning():
             return
         self.analyze_button.setEnabled(False)
-        self.analyze_button.setText("Analizando…")
+        self.analyze_button.setText("Analysing…")
         self._analysis_thread = QThread(self)
         self._analysis_worker = AnalysisWorker(url)
         self._analysis_worker.moveToThread(self._analysis_thread)
@@ -279,14 +280,15 @@ class MainWindow(QMainWindow):
         self._analysis_worker.finished.connect(self._analysis_worker.deleteLater)
         self._analysis_thread.finished.connect(self._analysis_thread.deleteLater)
         self._analysis_thread.finished.connect(self._analysis_done)
+        self._analysis_thread.finished.connect(self._finish_close_if_ready)
         self._analysis_thread.start()
 
     def _analysis_done(self) -> None:
         self.analyze_button.setEnabled(True)
-        self.analyze_button.setText("Analizar enlace  →")
+        self.analyze_button.setText("Analyse link  →")
         self._analysis_thread = None
 
-    def _analysis_succeeded(self, info: MediaInfo) -> None:
+    def _analysis_succeeded(self, info: MediumInfo) -> None:
         source_url = self.url_input.text().strip()
         options = self._options()
         if info.is_playlist and info.entries:
@@ -304,20 +306,20 @@ class MainWindow(QMainWindow):
                 self.queue.append(item)
                 added += 1
             if not added:
-                QMessageBox.warning(self, "Playlist vacía", "No se han encontrado elementos descargables en esta playlist.")
+                QMessageBox.warning(self, "Empty playlist", "No downloadable entries were found in this playlist.")
             else:
-                self._add_history(f"Playlist añadida: {info.title} ({added} elementos)")
+                self._add_history(f"Playlist added: {info.title} ({added} items)")
         else:
             item = DownloadItem(url=source_url, options=options, title=info.title, artist=info.uploader,
                                 thumbnail=info.thumbnail, duration=info.duration)
             self.queue.append(item)
-            self._add_history(f"Analizado: {info.title}")
+            self._add_history(f"Analysed: {info.title}")
         self.url_input.clear()
         self._refresh_queue()
         self._start_next_download()
 
     def _analysis_failed(self, message: str) -> None:
-        QMessageBox.warning(self, "No se pudo analizar", message)
+        QMessageBox.warning(self, "Analysis failed", message)
 
     def _start_next_download(self) -> None:
         if self._download_thread and self._download_thread.isRunning():
@@ -342,6 +344,7 @@ class MainWindow(QMainWindow):
         worker.finished.connect(worker.deleteLater)
         thread.finished.connect(thread.deleteLater)
         thread.finished.connect(self._download_thread_finished)
+        thread.finished.connect(self._finish_close_if_ready)
         self._download_thread, self._download_worker = thread, worker
         self._refresh_queue()
         thread.start()
@@ -359,7 +362,7 @@ class MainWindow(QMainWindow):
             item.state = DownloadState.COMPLETED
             item.progress = 100
             item.file_path = path
-            self._add_history(f"Completado: {item.title}")
+            self._add_history(f"Completed: {item.title}")
             self._refresh_library()
 
     def _download_failed(self, item_id: str, message: str) -> None:
@@ -367,19 +370,22 @@ class MainWindow(QMainWindow):
         if item:
             item.state = DownloadState.FAILED
             item.error = message
-            self._add_history(f"Error: {item.title} — {message}")
+            self._add_history(f"Failed: {item.title} — {message}")
 
     def _download_cancelled(self, item_id: str) -> None:
         item = self._find_item(item_id)
         if item:
             item.state = DownloadState.CANCELLED
-            self._add_history(f"Cancelado: {item.title}")
+            self._add_history(f"Cancelled: {item.title}")
 
     def _download_thread_finished(self) -> None:
         self._download_thread = None
         self._active_item = None
         self._refresh_queue()
-        QTimer.singleShot(250, self._start_next_download)
+        if self._closing:
+            QTimer.singleShot(0, self.close)
+        else:
+            QTimer.singleShot(250, self._start_next_download)
 
     def _find_item(self, item_id: str) -> DownloadItem | None:
         return next((item for item in self.queue if item.id == item_id), None)
@@ -392,9 +398,9 @@ class MainWindow(QMainWindow):
             if child.widget():
                 child.widget().deleteLater()
         count = len(self.queue)
-        self.queue_count.setText(f"{count} elemento" if count == 1 else f"{count} elementos")
+        self.queue_count.setText(f"{count} item" if count == 1 else f"{count} items")
         if not count:
-            empty = QLabel("Tu cola está vacía. Analiza un enlace para empezar.")
+            empty = QLabel("Your queue is empty. Analyse a link to get started.")
             empty.setObjectName("emptyStateText")
             empty.setAlignment(Qt.AlignCenter)
             self.queue_layout.addWidget(empty)
@@ -409,19 +415,19 @@ class MainWindow(QMainWindow):
             art.setAlignment(Qt.AlignCenter)
             row.addWidget(art)
             details = QVBoxLayout()
-            title = QLabel(item.title or "Preparando…")
+            title = QLabel(item.title or "Preparing…")
             title.setObjectName("queueTitle")
             title.setWordWrap(True)
             details.addWidget(title)
             status = {
-                DownloadState.QUEUED: "En cola",
-                DownloadState.ANALYZING: "Analizando",
-                DownloadState.DOWNLOADING: f"Descargando · {item.progress:.0f}%",
-                DownloadState.PROCESSING: "Procesando",
-                DownloadState.COMPLETED: "Completado",
-                DownloadState.FAILED: "Error",
-                DownloadState.CANCELLED: "Cancelado",
-            }.get(item.state, "En cola")
+                DownloadState.QUEUED: "Queued",
+                DownloadState.ANALYZING: "Analysing",
+                DownloadState.DOWNLOADING: f"Downloading · {item.progress:.0f}%",
+                DownloadState.PROCESSING: "Processing",
+                DownloadState.COMPLETED: "Completed",
+                DownloadState.FAILED: "Failed",
+                DownloadState.CANCELLED: "Cancelled",
+            }.get(item.state, "Queued")
             sub = QLabel(f"{item.artist}  •  {_duration(item.duration)}  •  {status}")
             sub.setObjectName("muted")
             details.addWidget(sub)
@@ -432,15 +438,15 @@ class MainWindow(QMainWindow):
                 progress.setValue(int(item.progress))
                 progress.setFixedWidth(120)
                 row.addWidget(progress)
-                cancel = QPushButton("Cancelar")
+                cancel = QPushButton("Cancel")
                 cancel.clicked.connect(lambda checked=False, iid=item.id: self._cancel_download(iid))
                 row.addWidget(cancel)
             elif item.state == DownloadState.FAILED:
-                retry = QPushButton("Reintentar")
+                retry = QPushButton("Retry")
                 retry.clicked.connect(lambda checked=False, target=item: self._retry(target))
                 row.addWidget(retry)
             elif item.state == DownloadState.COMPLETED:
-                open_btn = QPushButton("Abrir")
+                open_btn = QPushButton("Open")
                 open_btn.clicked.connect(lambda checked=False, p=item.file_path: QDesktopServices.openUrl(QUrl.fromLocalFile(p)) if p else None)
                 row.addWidget(open_btn)
             self.queue_layout.addWidget(card)
@@ -476,7 +482,7 @@ class MainWindow(QMainWindow):
         files = sorted((p for p in self.output_dir.rglob("*") if p.is_file() and p.suffix.lower() in
                         {".mp3", ".m4a", ".wav", ".flac", ".mp4", ".mkv", ".webm"}), key=lambda p: p.stat().st_mtime, reverse=True)
         if not files:
-            self.library_list.addWidget(_named(QLabel("Todavía no hay archivos en tu biblioteca."), "emptyStateText"))
+            self.library_list.addWidget(_named(QLabel("Your library is empty. Downloaded files will appear here."), "emptyStateText"))
         for path in files[:500]:
             row = _named(QFrame(), "queueItem")
             line = QHBoxLayout(row)
@@ -484,29 +490,36 @@ class MainWindow(QMainWindow):
             label = _named(QLabel(path.name), "queueTitle")
             label.setWordWrap(True)
             line.addWidget(label, 1)
-            open_btn = QPushButton("Abrir")
+            open_btn = QPushButton("Open")
             open_btn.clicked.connect(lambda checked=False, p=path: QDesktopServices.openUrl(QUrl.fromLocalFile(str(p))))
             line.addWidget(open_btn)
             self.library_list.addWidget(row)
 
     def _choose_output(self) -> None:
-        selected = QFileDialog.getExistingDirectory(self, "Carpeta de descargas", str(self.output_dir))
+        selected = QFileDialog.getExistingDirectory(self, "Download location", str(self.output_dir))
         if selected:
             self.output_dir = Path(selected)
             self.output_label.setText(selected)
 
     def _save_settings(self) -> None:
         self.settings.save({"output_dir": str(self.output_dir)})
-        QMessageBox.information(self, "Preferencias guardadas", "La carpeta de descargas se ha guardado correctamente.")
+        QMessageBox.information(self, "Settings saved", "Your download location has been saved.")
+
+    def _finish_close_if_ready(self) -> None:
+        download_running = self._download_thread and self._download_thread.isRunning()
+        analysis_running = self._analysis_thread and self._analysis_thread.isRunning()
+        if self._closing and not (download_running or analysis_running):
+            QTimer.singleShot(0, self.close)
 
     def closeEvent(self, event) -> None:
-        active = self._active_item
-        if active and active.id in self._cancel_events:
-            self._cancel_events[active.id].set()
-        if self._download_thread and self._download_thread.isRunning():
-            self._download_thread.quit()
-            self._download_thread.wait(3000)
-        if self._analysis_thread and self._analysis_thread.isRunning():
-            self._analysis_thread.quit()
-            self._analysis_thread.wait(3000)
+        download_running = self._download_thread and self._download_thread.isRunning()
+        analysis_running = self._analysis_thread and self._analysis_thread.isRunning()
+        if download_running or analysis_running:
+            self._closing = True
+            if self._active_item:
+                cancel = self._cancel_events.get(self._active_item.id)
+                if cancel:
+                    cancel.set()
+            event.ignore()
+            return
         super().closeEvent(event)
