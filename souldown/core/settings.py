@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,7 @@ APP_DIR = "SoulDown"
 def config_directory() -> Path:
     if os.name == "nt":
         base = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
-    elif os.uname().sysname == "Darwin":
+    elif sys.platform == "darwin":
         base = Path.home() / "Library" / "Application Support"
     else:
         base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
