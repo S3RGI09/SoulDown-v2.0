@@ -152,6 +152,11 @@ class Downloader:
                 "format": f"bestvideo[height<={item.options.video_quality}]+bestaudio/best[height<={item.options.video_quality}]",
                 "merge_output_format": "mp4",
             })
+            if item.options.embed_metadata:
+                common["postprocessors"] = [{"key": "FFmpegMetadata"}]
+            if item.options.embed_thumbnail:
+                common["writethumbnail"] = True
+                common.setdefault("postprocessors", []).append({"key": "EmbedThumbnail"})
 
         try:
             if cancel_event.is_set():
