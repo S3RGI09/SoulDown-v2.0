@@ -256,7 +256,7 @@ class MainWindow(QMainWindow):
             audio_format=fmt if not is_video else "mp3",
             audio_quality=audio_quality,
             video_quality=video_quality,
-            embed_thumbnail=self.metadata_check.isChecked() and not is_video,
+            embed_thumbnail=self.metadata_check.isChecked() and (is_video or fmt != "wav"),
             embed_metadata=self.metadata_check.isChecked(),
             output_dir=self.output_dir,
         )
