@@ -437,6 +437,8 @@ class MainWindow(QMainWindow):
             }.get(item.state, "Queued")
             sub = QLabel(f"{item.artist}  •  {_duration(item.duration)}  •  {status}")
             sub.setObjectName("muted")
+            if item.error:
+                sub.setToolTip(item.error)
             details.addWidget(sub)
             row.addLayout(details, 1)
             if item.state in {DownloadState.DOWNLOADING, DownloadState.PROCESSING}:
@@ -448,7 +450,7 @@ class MainWindow(QMainWindow):
                 cancel = QPushButton("Cancel")
                 cancel.clicked.connect(lambda checked=False, iid=item.id: self._cancel_download(iid))
                 row.addWidget(cancel)
-            elif item.state == DownloadState.FAILED:
+            elif item.state in {DownloadState.FAILED, DownloadState.CANCELLED}:
                 retry = QPushButton("Retry")
                 retry.clicked.connect(lambda checked=False, target=item: self._retry(target))
                 row.addWidget(retry)
@@ -509,7 +511,11 @@ class MainWindow(QMainWindow):
             self.output_label.setText(selected)
 
     def _save_settings(self) -> None:
-        self.settings.save({"output_dir": str(self.output_dir)})
+        try:
+            self.settings.save({"output_dir": str(self.output_dir)})
+        except OSError as exc:
+            QMessageBox.warning(self, "Could not save settings", str(exc))
+            return
         QMessageBox.information(self, "Settings saved", "Your download location has been saved.")
 
     def _finish_close_if_ready(self) -> None:
