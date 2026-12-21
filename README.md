@@ -6,30 +6,22 @@ SoulDown 2.0 is a from-scratch rebuild of the original desktop downloader. The g
 
 ## Current development status
 
-The `v2.0` branch contains the first desktop-shell implementation:
+The `v2.0` branch now contains the modular desktop shell and the first download-engine foundations:
 
-- New PySide6 application entry point and package structure.
-- Dark navy / blue visual system.
-- Navigation for Home, Library, History and Settings.
-- Link input, format and quality selectors.
-- A dedicated download-queue empty state.
-- Packaging metadata for installation as a Python application.
+- PySide6 application entry point and modular package layout.
+- Dark navy / blue visual system and navigation for Home, Library, History and Settings.
+- Typed download models and a validated queue state machine.
+- yt-dlp adapter with URL validation, retry settings, progress callbacks and cancellation hooks.
+- Audio extraction and video merge configuration through FFmpeg.
+- Atomic JSON settings storage.
+- Initial unit tests and a Windows/Linux/macOS CI test matrix.
 
-**Important:** this is an early UI foundation. The actual yt-dlp analysis/download pipeline, album-art retrieval, persistent queue, and platform packaging are not connected yet. Controls that depend on the download engine are intentionally marked as in development rather than pretending to work.
-
-## Product goals
-
-- Windows, Linux and macOS support.
-- Album-art-led interface with simple navigation.
-- Reliable queue, cancellation and recovery.
-- Clear error messages and useful logs.
-- Audio/video downloads with metadata where available.
-- No UI freezes while downloads are running.
+**Still in development:** the download engine is not yet wired into the visible queue UI; playlist result handling, thumbnail edge cases, persistence of queue history, and packaged application releases still need dedicated integration and platform testing.
 
 ## Requirements
 
 - Python 3.10 or newer
-- pip
+- FFmpeg available on PATH for audio conversion, video merging and thumbnail embedding
 
 ## Run from source
 
@@ -46,10 +38,12 @@ python -m pip install -r requirements.txt
 python -m souldown
 ```
 
-## Development
+## Tests
 
 ```bash
-python -m pytest
+python -m pytest -q
 ```
+
+The GitHub Actions workflow runs the test suite on Ubuntu, Windows and macOS with Python 3.10–3.12.
 
 SoulDown is licensed under GNU AGPL-3.0. See [LICENSE](LICENSE).
