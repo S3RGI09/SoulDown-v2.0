@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "souldown"
+version = "2.0.0a1"
+description = "SoulDown — a calm, reliable desktop media downloader"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+dependencies = [
+  "PySide6>=6.7",
+  "yt-dlp[default]>=2025.1.15",
+  "mutagen>=1.47",
+]
+
+[project.scripts]
+souldown = "souldown.app:main"
+
+[tool.setuptools.packages.find]
+include = ["souldown*"]
