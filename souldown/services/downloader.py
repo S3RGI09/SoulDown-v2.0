@@ -53,7 +53,7 @@ class Downloader:
             "quiet": True,
             "no_warnings": True,
             "skip_download": True,
-            "extract_flat": "in_playlist",
+            "extract_flat": False,
             "noplaylist": False,
             "socket_timeout": 20,
             "retries": 2,
@@ -90,6 +90,8 @@ class Downloader:
                 "Instálalo para convertir audio, combinar vídeo o incrustar carátulas."
             )
 
+        completed_files: list[Path] = []
+
         def hook(data: dict[str, Any]) -> None:
             if cancel_event.is_set():
                 raise DownloadCancelled("Descarga cancelada por el usuario.")
@@ -99,8 +101,20 @@ class Downloader:
                 downloaded = data.get("downloaded_bytes", 0)
                 percent = (downloaded / total * 100.0) if total else 0.0
                 progress_callback(min(percent, 99.5), str(data.get("_speed_str") or ""))
-            elif status == "finished" and progress_callback:
-                progress_callback(99.5, "Procesando archivo…")
+            elif status == "finished":
+                filename = data.get("filename")
+                if filename:
+                    completed_files.append(Path(filename))
+                if progress_callback:
+                    progress_callback(99.5, "Procesando archivo…")
+
+        def postprocessor_hook(data: dict[str, Any]) -> None:
+            if cancel_event.is_set():
+                raise DownloadCancelled("Descarga cancelada por el usuario.")
+            info = data.get("info_dict") or {}
+            filename = info.get("filepath") or info.get("_filename")
+            if filename and data.get("status") == "finished":
+                completed_files.append(Path(filename))
 
         common: dict[str, Any] = {
             "outtmpl": str(output_dir / "%(uploader,artist)s" / "%(album,playlist_title)s" / "%(title).180B.%(ext)s"),
@@ -113,6 +127,7 @@ class Downloader:
             "fragment_retries": 3,
             "socket_timeout": 30,
             "progress_hooks": [hook],
+            "postprocessor_hooks": [postprocessor_hook],
             "quiet": True,
             "no_warnings": True,
             "noplaylist": False,
@@ -142,13 +157,13 @@ class Downloader:
             if cancel_event.is_set():
                 raise DownloadCancelled("Descarga cancelada por el usuario.")
             with YoutubeDL(common) as ydl:
-                result = ydl.extract_info(url, download=True)
+                ydl.extract_info(url, download=True)
                 if cancel_event.is_set():
                     raise DownloadCancelled("Descarga cancelada por el usuario.")
-                filename = ydl.prepare_filename(result) if result else ""
-                final_path = Path(filename)
-                if item.options.kind == MediaKind.AUDIO:
-                    final_path = final_path.with_suffix(f".{item.options.audio_format}")
+                existing = [path for path in completed_files if path.exists()]
+                if not existing:
+                    raise DownloadError("yt-dlp terminó sin informar de la ruta del archivo generado.")
+                final_path = existing[-1]
                 if progress_callback:
                     progress_callback(100.0, "Completado")
                 return final_path

@@ -2,39 +2,37 @@
 
 **Music is Your Soul, Download It.**
 
-SoulDown 2.0 is a from-scratch rebuild of the original desktop downloader. The goal is a calmer, more intuitive and substantially more reliable experience while preserving its dark, blue-accented identity.
+SoulDown is a cross-platform desktop application for analysing media links and managing local audio/video downloads.
 
-## Current development status
+## Features
 
-The `v2.0` branch now contains the modular desktop shell and the first download-engine foundations:
-
-- PySide6 application entry point and modular package layout.
-- Dark navy / blue visual system and navigation for Home, Library, History and Settings.
-- Typed download models and a validated queue state machine.
-- yt-dlp adapter with URL validation, retry settings, progress callbacks and cancellation hooks.
-- Audio extraction and video merge configuration through FFmpeg.
-- Atomic JSON settings storage.
-- Initial unit tests and a Windows/Linux/macOS CI test matrix.
-
-**Still in development:** the download engine is not yet wired into the visible queue UI; playlist result handling, thumbnail edge cases, persistence of queue history, and packaged application releases still need dedicated integration and platform testing.
+- Native desktop interface built with PySide6.
+- Link analysis powered by yt-dlp, including playlist expansion.
+- Background downloads with progress reporting, cancellation and retry.
+- Audio extraction (MP3, M4A, WAV) and MP4 video downloads through FFmpeg.
+- Configurable download folder, local library view and session activity history.
+- Queue and download settings are kept separate from the UI layer.
 
 ## Requirements
 
-- Python 3.10 or newer
-- FFmpeg available on PATH for audio conversion, video merging and thumbnail embedding
+- Python 3.10+
+- FFmpeg available on PATH (required for audio conversion and video merging).
 
 ## Run from source
 
 ```bash
+git clone https://github.com/S3RGI09/SoulDown-v2.0.git
+cd SoulDown-v2.0
 python -m venv .venv
 
 # Linux / macOS
 source .venv/bin/activate
 
 # Windows PowerShell
-.venv\\Scripts\\Activate.ps1
+.venv\Scripts\Activate.ps1
 
-python -m pip install -r requirements.txt
+python -m pip install --upgrade pip
+python -m pip install -e .
 python -m souldown
 ```
 
@@ -44,6 +42,4 @@ python -m souldown
 python -m pytest -q
 ```
 
-The GitHub Actions workflow runs the test suite on Ubuntu, Windows and macOS with Python 3.10–3.12.
-
-SoulDown is licensed under GNU AGPL-3.0. See [LICENSE](LICENSE).
+Downloads are performed by yt-dlp and depend on the target site's availability and terms. Only download content you have the right to save. SoulDown is licensed under GNU AGPL-3.0.
