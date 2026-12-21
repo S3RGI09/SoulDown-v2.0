@@ -1,0 +1,152 @@
+"""yt-dlp adapter with cancellation, metadata extraction and safe defaults."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from threading import Event
+from typing import Any, Callable
+from urllib.parse import urlparse
+
+from yt_dlp import YoutubeDL
+
+from ..core.models import DownloadItem, DownloadState, MediaKind
+
+
+ProgressCallback = Callable[[float, str], None]
+
+
+class DownloadCancelled(Exception):
+    """Raised when a user cancels a download."""
+
+
+class DownloadError(RuntimeError):
+    """A user-displayable download failure."""
+
+
+@dataclass(slots=True)
+class MediaInfo:
+    title: str
+    uploader: str
+    thumbnail: str
+    duration: int | None
+    is_playlist: bool
+    entries: list[dict[str, Any]]
+
+
+def validate_url(url: str) -> str:
+    """Accept only explicit HTTP(S) URLs with a hostname."""
+    candidate = url.strip()
+    parsed = urlparse(candidate)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise ValueError("Introduce un enlace válido que empiece por https:// o http://.")
+    return candidate
+
+
+class Downloader:
+    """Thin yt-dlp service. It never owns UI objects or blocks the UI thread."""
+
+    def analyze(self, url: str) -> MediaInfo:
+        url = validate_url(url)
+        options = {
+            "quiet": True,
+            "no_warnings": True,
+            "skip_download": True,
+            "extract_flat": "in_playlist",
+            "noplaylist": False,
+            "socket_timeout": 20,
+            "retries": 2,
+        }
+        try:
+            with YoutubeDL(options) as ydl:
+                info = ydl.extract_info(url, download=False)
+        except Exception as exc:
+            raise DownloadError(f"No se pudo analizar el enlace: {exc}") from exc
+
+        entries = [entry for entry in (info.get("entries") or []) if entry]
+        return MediaInfo(
+            title=info.get("title") or "Contenido sin título",
+            uploader=info.get("uploader") or info.get("channel") or "",
+            thumbnail=info.get("thumbnail") or "",
+            duration=info.get("duration"),
+            is_playlist=bool(info.get("_type") in {"playlist", "multi_video"} or entries),
+            entries=entries,
+        )
+
+    def download(
+        self,
+        item: DownloadItem,
+        cancel_event: Event | None = None,
+        progress_callback: ProgressCallback | None = None,
+    ) -> Path:
+        url = validate_url(item.url)
+        cancel_event = cancel_event or Event()
+        output_dir = Path(item.options.output_dir).expanduser()
+        output_dir.mkdir(parents=True, exist_ok=True)
+
+        def hook(data: dict[str, Any]) -> None:
+            if cancel_event.is_set():
+                raise DownloadCancelled("Descarga cancelada por el usuario.")
+            status = data.get("status")
+            if status == "downloading" and progress_callback:
+                total = data.get("total_bytes") or data.get("total_bytes_estimate")
+                downloaded = data.get("downloaded_bytes", 0)
+                percent = (downloaded / total * 100.0) if total else 0.0
+                progress_callback(min(percent, 99.5), str(data.get("_speed_str") or ""))
+            elif status == "finished" and progress_callback:
+                progress_callback(99.5, "Procesando archivo…")
+
+        common: dict[str, Any] = {
+            "outtmpl": str(output_dir / "%(uploader,artist)s" / "%(album,playlist_title)s" / "%(title).180B.%(ext)s"),
+            "windowsfilenames": True,
+            "trim_file_name": 180,
+            "ignoreerrors": False,
+            "continuedl": True,
+            "overwrites": False,
+            "retries": 3,
+            "fragment_retries": 3,
+            "socket_timeout": 30,
+            "progress_hooks": [hook],
+            "quiet": True,
+            "no_warnings": True,
+            "noplaylist": False,
+        }
+
+        if item.options.kind == MediaKind.AUDIO:
+            common.update({
+                "format": "bestaudio/best",
+                "postprocessors": [{
+                    "key": "FFmpegExtractAudio",
+                    "preferredcodec": item.options.audio_format,
+                    "preferredquality": item.options.audio_quality,
+                }],
+            })
+            if item.options.embed_metadata:
+                common["postprocessors"].append({"key": "FFmpegMetadata"})
+            if item.options.embed_thumbnail:
+                common["writethumbnail"] = True
+                common["postprocessors"].append({"key": "EmbedThumbnail"})
+        else:
+            common.update({
+                "format": f"bestvideo[height<={item.options.video_quality}]+bestaudio/best[height<={item.options.video_quality}]",
+                "merge_output_format": "mp4",
+            })
+
+        try:
+            if cancel_event.is_set():
+                raise DownloadCancelled("Descarga cancelada por el usuario.")
+            with YoutubeDL(common) as ydl:
+                result = ydl.extract_info(url, download=True)
+                if cancel_event.is_set():
+                    raise DownloadCancelled("Descarga cancelada por el usuario.")
+                filename = ydl.prepare_filename(result) if result else ""
+                final_path = Path(filename)
+                if item.options.kind == MediaKind.AUDIO:
+                    final_path = final_path.with_suffix(f".{item.options.audio_format}")
+                if progress_callback:
+                    progress_callback(100.0, "Completado")
+                return final_path
+        except DownloadCancelled:
+            raise
+        except Exception as exc:
+            raise DownloadError(f"La descarga no se ha podido completar: {exc}") from exc
