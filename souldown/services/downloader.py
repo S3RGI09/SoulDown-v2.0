@@ -40,7 +40,7 @@ def validate_url(url: str) -> str:
     candidate = url.strip()
     parsed = urlparse(candidate)
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        raise ValueError("Introduce un enlace válido que empiece por https:// o http://.")
+        raise ValueError("Enter a valid URL starting with https:// or http://.")
     return candidate
 
 
@@ -62,7 +62,7 @@ class Downloader:
             with YoutubeDL(options) as ydl:
                 info = ydl.extract_info(url, download=False)
         except Exception as exc:
-            raise DownloadError(f"No se pudo analizar el enlace: {exc}") from exc
+            raise DownloadError(f"Could not analyse this link: {exc}") from exc
 
         entries = [entry for entry in (info.get("entries") or []) if entry]
         return MediaInfo(
@@ -86,15 +86,15 @@ class Downloader:
         output_dir.mkdir(parents=True, exist_ok=True)
         if not which("ffmpeg"):
             raise DownloadError(
-                "FFmpeg no está instalado o no está disponible en PATH. "
-                "Instálalo para convertir audio, combinar vídeo o incrustar carátulas."
+                "FFmpeg is not installed or is not available on PATH. "
+                "Install it to convert audio, merge video or embed artwork."
             )
 
         completed_files: list[Path] = []
 
         def hook(data: dict[str, Any]) -> None:
             if cancel_event.is_set():
-                raise DownloadCancelled("Descarga cancelada por el usuario.")
+                raise DownloadCancelled("Download cancelled by the user.")
             status = data.get("status")
             if status == "downloading" and progress_callback:
                 total = data.get("total_bytes") or data.get("total_bytes_estimate")
@@ -106,7 +106,7 @@ class Downloader:
                 if filename:
                     completed_files.append(Path(filename))
                 if progress_callback:
-                    progress_callback(99.5, "Procesando archivo…")
+                    progress_callback(99.5, "Processing media…")
 
         def postprocessor_hook(data: dict[str, Any]) -> None:
             if cancel_event.is_set():
@@ -117,7 +117,7 @@ class Downloader:
                 completed_files.append(Path(filename))
 
         common: dict[str, Any] = {
-            "outtmpl": str(output_dir / "%(uploader,artist)s" / "%(album,playlist_title)s" / "%(title).180B.%(ext)s"),
+            "outtmpl": str(output_dir / "%(title).180B.%(ext)s"),
             "windowsfilenames": True,
             "trim_file_name": 180,
             "ignoreerrors": False,
@@ -162,12 +162,12 @@ class Downloader:
                     raise DownloadCancelled("Descarga cancelada por el usuario.")
                 existing = [path for path in completed_files if path.exists()]
                 if not existing:
-                    raise DownloadError("yt-dlp terminó sin informar de la ruta del archivo generado.")
+                    raise DownloadError("yt-dlp finished without reporting the generated file path.")
                 final_path = existing[-1]
                 if progress_callback:
-                    progress_callback(100.0, "Completado")
+                    progress_callback(100.0, "Completed")
                 return final_path
         except DownloadCancelled:
             raise
         except Exception as exc:
-            raise DownloadError(f"La descarga no se ha podido completar: {exc}") from exc
+            raise DownloadError(f"The download could not be completed: {exc}") from exc
