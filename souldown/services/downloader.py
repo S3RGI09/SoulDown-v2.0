@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from shutil import which
 from threading import Event
 from typing import Any, Callable
 from urllib.parse import urlparse
@@ -83,6 +84,11 @@ class Downloader:
         cancel_event = cancel_event or Event()
         output_dir = Path(item.options.output_dir).expanduser()
         output_dir.mkdir(parents=True, exist_ok=True)
+        if not which("ffmpeg"):
+            raise DownloadError(
+                "FFmpeg no está instalado o no está disponible en PATH. "
+                "Instálalo para convertir audio, combinar vídeo o incrustar carátulas."
+            )
 
         def hook(data: dict[str, Any]) -> None:
             if cancel_event.is_set():
