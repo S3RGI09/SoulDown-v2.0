@@ -81,7 +81,7 @@ class MainWindow(QMainWindow):
             ("◷   Historial", self._history_page()),
             ("⚙   Configuración", self._settings_page()),
         ]):
-            button = QPushButton(label, objectName="navButton")
+            button = _named(QPushButton(label), "navButton")
             button.setCheckable(True)
             button.clicked.connect(lambda checked=False, i=index: self._navigate(i))
             self.nav_buttons.append(button)
@@ -461,7 +461,7 @@ class MainWindow(QMainWindow):
     def _add_history(self, message: str) -> None:
         if not hasattr(self, "history_list"):
             return
-        label = QLabel(message, objectName="historyItem")
+        label = _named(QLabel(message), "historyItem")
         label.setWordWrap(True)
         self.history_list.insertWidget(0, label)
 
@@ -481,7 +481,7 @@ class MainWindow(QMainWindow):
             row = _named(QFrame(), "queueItem")
             line = QHBoxLayout(row)
             line.addWidget(_named(QLabel("♫"), "miniCover"))
-            label = QLabel(path.name, objectName="queueTitle")
+            label = _named(QLabel(path.name), "queueTitle")
             label.setWordWrap(True)
             line.addWidget(label, 1)
             open_btn = QPushButton("Abrir")
