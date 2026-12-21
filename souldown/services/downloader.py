@@ -66,7 +66,7 @@ class Downloader:
 
         entries = [entry for entry in (info.get("entries") or []) if entry]
         return MediaInfo(
-            title=info.get("title") or "Contenido sin título",
+            title=info.get("title") or "Untitled media",
             uploader=info.get("uploader") or info.get("channel") or "",
             thumbnail=info.get("thumbnail") or "",
             duration=info.get("duration"),
@@ -110,7 +110,7 @@ class Downloader:
 
         def postprocessor_hook(data: dict[str, Any]) -> None:
             if cancel_event.is_set():
-                raise DownloadCancelled("Descarga cancelada por el usuario.")
+                raise DownloadCancelled("Download cancelled by the user.")
             info = data.get("info_dict") or {}
             filename = info.get("filepath") or info.get("_filename")
             if filename and data.get("status") == "finished":
